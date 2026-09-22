@@ -1,0 +1,23 @@
+{
+  "name": "perspective-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "packageManager": "pnpm@11.5.0",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "pnpm --filter @perspective/web build",
+    "lint": "pnpm --filter @perspective/web lint",
+    "test": "pnpm test:web && pnpm test:api",
+    "e2e": "pnpm --filter @perspective/web e2e",
+    "visual-check": "node scripts/visual_check.mjs",
+    "typecheck": "pnpm --filter @perspective/web typecheck",
+    "format": "prettier --write .",
+    "dev:web": "node scripts/dev.mjs --web",
+    "dev:api": "node scripts/dev.mjs --api",
+    "test:api": "cd apps/api && ../../.venv/bin/python -m pytest -q",
+    "test:web": "pnpm --filter @perspective/web test"
+  },
+  "devDependencies": {
+    "prettier": "^3.5.3"
+  }
+}

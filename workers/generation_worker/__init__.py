@@ -1,1 +1,0 @@
-"""Generation worker package."""

@@ -1,36 +1,14 @@
-node_modules/
-.next/
-*.tsbuildinfo
-playwright-report/
-test-results/
 __pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
 .pytest_cache/
 .ruff_cache/
-.pnpm-store/
-.venv/
-*.py[cod]
+.mypy_cache/
+build/
+dist/
 .env
-data/app.db
-data/*.db-shm
-data/*.db-wal
-data/originals/*
-data/working/*
-data/previews/*
-data/masks/*
-data/depth/*
-data/edges/*
-data/scene-graphs/*
-data/edit-plans/*
-data/outputs/*
-data/repairs/*
-data/exports/*
-!data/**/.gitkeep
-!data/fixtures/**
 .DS_Store
 
-apps/web/.next-e2e
-apps/web/.next-live
-apps/web/.next-build
-
-# Sorties du banc d'essai modèle
-/bench-output/
+# Run records are local unless published as examples
+/runs/

@@ -12,3 +12,6 @@ dist/
 
 # Run records are local unless published as examples
 /runs/
+
+# Photographs fetched by scripts/fetch_open_images.py
+/data/interiors/

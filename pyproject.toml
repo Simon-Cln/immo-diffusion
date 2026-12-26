@@ -16,6 +16,9 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "ruff>=0.8", "mypy>=1.13"]
+# Model runtimes for the M0 spike. Install the one that matches the machine.
+mlx = ["mflux>=0.25"]
+cuda = ["diffusers>=0.43", "transformers", "accelerate", "sentencepiece", "protobuf"]
 
 [project.scripts]
 keystone = "keystone.cli:main"

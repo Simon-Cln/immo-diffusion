@@ -1,4 +1,4 @@
-"""Command line: `keystone verify` and `keystone compose`."""
+"""Command line: `keystone verify`, `keystone compose` and `keystone bench`."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from keystone import __version__
+from keystone import __version__, bench
 from keystone.compose import compose
 from keystone.imaging import file_sha256, load_mask, load_rgb, save_png
 from keystone.locks import ConstraintSet
@@ -67,6 +67,13 @@ def _compose(args: argparse.Namespace) -> int:
     return 0
 
 
+def _bench(args: argparse.Namespace) -> int:
+    report = bench.run(args.dataset, args.out, args.tolerance)
+    print((args.out / "report.md").read_text(encoding="utf-8"))
+    print(f"{report['images']} image(s), {report['edges']} edge(s). Report: {args.out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="keystone", description=__doc__)
     parser.add_argument("--version", action="version", version=__version__)
@@ -89,6 +96,14 @@ def main(argv: list[str] | None = None) -> int:
     comp.add_argument("--mask", type=Path, required=True)
     comp.add_argument("--out", type=Path, required=True)
     comp.set_defaults(run=_compose)
+
+    ben = commands.add_parser("bench", help="noise floor and recovery of the drift measurement")
+    ben.add_argument(
+        "dataset", type=Path, help="folder of sub-folders with source.* and locks.json"
+    )
+    ben.add_argument("--out", type=Path, default=Path("runs/bench"))
+    ben.add_argument("--tolerance", type=float, default=1.0, help="edge-drift tolerance in pixels")
+    ben.set_defaults(run=_bench)
 
     args = parser.parse_args(argv)
     return int(args.run(args))

@@ -1,0 +1,6 @@
+{
+  "edge_drift_px": 1.0,
+  "outline_iou": 0.98,
+  "vanishing_point_deg": 0.5,
+  "seam_added_gradient": 2.0
+}

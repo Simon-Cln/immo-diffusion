@@ -110,6 +110,7 @@
           "p95": 0.072,
           "max": 0.125
         },
+        "gross_error_rate": 0.0,
         "detected_above_tolerance": null
       },
       "0.5": {
@@ -120,6 +121,7 @@
           "p95": 0.116,
           "max": 0.422
         },
+        "gross_error_rate": 0.0,
         "detected_above_tolerance": null
       },
       "1": {
@@ -130,6 +132,7 @@
           "p95": 0.214,
           "max": 0.261
         },
+        "gross_error_rate": 0.0,
         "detected_above_tolerance": null
       },
       "2": {
@@ -140,6 +143,7 @@
           "p95": 0.351,
           "max": 0.374
         },
+        "gross_error_rate": 0.0,
         "detected_above_tolerance": 1.0
       },
       "4": {
@@ -150,6 +154,7 @@
           "p95": 0.802,
           "max": 0.848
         },
+        "gross_error_rate": 0.069,
         "detected_above_tolerance": 1.0
       }
     }

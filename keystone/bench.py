@@ -27,6 +27,7 @@ from keystone.verify.drift import measure, normal
 MAGNITUDES = (0.0, 0.25, 0.5, 1.0, 2.0, 4.0)  # pixels
 DIRECTION = (math.cos(math.radians(30)), math.sin(math.radians(30)))  # moves both axes
 CONDITIONS = ("clean", "jpeg-95", "jpeg-85", "jpeg-75", "jpeg-60", "noise-2", "blur-0.6")
+GROSS = 0.5  # pixels; an error above this is counted as gross
 SEED = 20261226
 
 
@@ -133,6 +134,9 @@ def summarise(samples: list[Sample], tolerance: float) -> dict[str, Any]:
             "edges": len(rows),
             "measured_share": round(len(errors) / len(rows), 3) if rows else None,
             "abs_error_px": _stats(errors),
+            "gross_error_rate": round(sum(abs(e) > GROSS for e in errors) / len(errors), 4)
+            if errors
+            else None,
             "detected_above_tolerance": round(
                 sum(abs(s.shift) > tolerance for s in above if s.shift is not None) / len(above), 3
             )
@@ -165,8 +169,9 @@ def _markdown(report: dict[str, Any]) -> str:
         "",
         "## Recovery: known translation injected, all conditions pooled",
         "",
-        "| Injected (px) | Edges | Measured | Median error | p95 error | Max error | Detected |",
-        "|---:|---:|---:|---:|---:|---:|---:|",
+        "| Injected (px) | Edges | Measured | Median error | p95 error | Max error "
+        "| Gross | Detected |",
+        "|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for magnitude, row in report["summary"]["recovery"].items():
         stats = row["abs_error_px"] or {"median": "n/a", "p95": "n/a", "max": "n/a"}
@@ -175,13 +180,14 @@ def _markdown(report: dict[str, Any]) -> str:
         )
         lines.append(
             f"| {magnitude} | {row['edges']} | {row['measured_share']} | {stats['median']} | "
-            f"{stats['p95']} | {stats['max']} | {detected} |"
+            f"{stats['p95']} | {stats['max']} | {row['gross_error_rate']} | {detected} |"
         )
     lines += [
         "",
         'Drift and error are absolute values in source pixels. "Measured" is the share of edges',
         'found again in the perturbed image. "Detected" is the share of edges whose injected',
         "displacement along their normal exceeds the tolerance and whose measured drift does too.",
+        f'"Gross" is the share of measured edges whose error exceeds {GROSS:g} px.',
         "The translation is applied along 30 degrees, so vertical edges move by 0.87 of the",
         "injected magnitude and horizontal edges by half of it.",
         "",

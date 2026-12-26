@@ -53,7 +53,7 @@ def _verify(args: argparse.Namespace) -> int:
         print("no check could run: give --mask and/or --locks")
     summary = summarise(checks)
     print(
-        f"\n{summary['pass']} passed, {summary['fail']} failed, "
+        f"\n{summary['pass']} passed, {summary['fail']} failed, {summary['occluded']} occluded, "
         f"{summary['unmeasured']} unmeasured. Record: {path}"
     )
     return 1 if summary[FAIL] else 0

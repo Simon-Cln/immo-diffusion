@@ -11,7 +11,7 @@ from typing import Any
 from keystone import __version__
 from keystone.imaging import RGB, file_sha256, pixel_sha256
 from keystone.locks import ConstraintSet
-from keystone.verify.checks import FAIL, PASS, UNMEASURED, Check, Tolerances
+from keystone.verify.checks import FAIL, HIDDEN, PASS, UNMEASURED, Check, Tolerances
 
 
 def describe(path: Path, image: RGB) -> dict[str, Any]:
@@ -25,7 +25,10 @@ def describe(path: Path, image: RGB) -> dict[str, Any]:
 
 
 def summarise(checks: list[Check]) -> dict[str, int]:
-    return {status: sum(c.status == status for c in checks) for status in (PASS, FAIL, UNMEASURED)}
+    return {
+        status: sum(c.status == status for c in checks)
+        for status in (PASS, FAIL, HIDDEN, UNMEASURED)
+    }
 
 
 def write_verification(

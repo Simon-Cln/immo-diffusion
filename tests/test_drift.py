@@ -1,3 +1,4 @@
+import numpy as np
 import pytest
 
 from keystone.imaging import to_gray
@@ -40,16 +41,14 @@ def test_shift_along_the_edge_is_invisible(source):
 def test_flat_area_is_reported_as_unmeasurable(source):
     flat = Segment("wall", (20.0, 20.0), (20.0, 100.0))
     drift = measure(to_gray(source), to_gray(source), flat)
-    assert not drift.measured
-    assert drift.reason == "no visible edge in the source"
+    assert drift.state == "no-edge"
 
 
 def test_removed_edge_is_reported_as_lost(source):
     erased = source.copy()
     erased[:] = 200
     drift = measure(to_gray(source), to_gray(erased), LEFT_SIDE)
-    assert not drift.measured
-    assert drift.reason == "edge not found in the result"
+    assert drift.state == "missing"
 
 
 def test_moved_end_points_follow_the_shift(source):
@@ -57,3 +56,27 @@ def test_moved_end_points_follow_the_shift(source):
     p0, p1 = moved(LEFT_SIDE, drift)
     assert p0[0] == pytest.approx(LEFT + 2.0, abs=0.2)
     assert p1[0] == pytest.approx(LEFT + 2.0, abs=0.2)
+
+
+def _cover(image, top, bottom):
+    """Paste a textured object over part of the left side of the opening."""
+    covered = image.copy()
+    rng = np.random.default_rng(7)
+    patch = rng.integers(0, 255, size=(bottom - top, 40, 1), dtype=np.uint8)
+    covered[top:bottom, int(LEFT) - 20 : int(LEFT) + 20] = np.repeat(patch, 3, axis=2)
+    return covered
+
+
+def test_mostly_covered_edge_is_occluded_not_moved(source):
+    covered = _cover(source, int(TOP) + 10, int(TOP) + 95)  # about 85 % of the segment
+    drift = measure(to_gray(source), to_gray(covered), LEFT_SIDE)
+    assert drift.state == "occluded"
+    assert drift.coverage < 0.5
+
+
+def test_partly_covered_edge_is_still_measured_on_its_visible_part(source):
+    covered = _cover(scene(dx=2.0), int(TOP) + 10, int(TOP) + 40)  # about 30 % of the segment
+    drift = measure(to_gray(source), to_gray(covered), LEFT_SIDE)
+    assert drift.measured
+    assert drift.shift == pytest.approx(-2.0, abs=0.2)
+    assert 0.5 <= drift.coverage < 1.0

@@ -4,7 +4,7 @@ import pytest
 from keystone.compose import compose
 from keystone.locks import ConstraintSet, Outline, Segment
 from keystone.verify import run_checks
-from keystone.verify.checks import FAIL, PASS, UNMEASURED
+from keystone.verify.checks import FAIL, HIDDEN, PASS, UNMEASURED
 from tests.conftest import BOX, HEIGHT, WIDTH, scene
 
 LOCKS = ConstraintSet(outlines=[Outline("window", BOX)])
@@ -97,4 +97,21 @@ def test_lock_on_a_blank_wall_is_unmeasured(source):
     locks = ConstraintSet(segments=[Segment("blank", (20.0, 20.0), (20.0, 120.0))])
     check = _by_id(run_checks(source, source.copy(), locks=locks))["blank"]
     assert check.status == UNMEASURED
+    assert check.value is None
+
+
+def test_erased_opening_fails_as_missing(source):
+    erased = np.full_like(source, 200)
+    check = _by_id(run_checks(source, erased, locks=LOCKS))["window"]
+    assert check.status == FAIL
+    assert check.value is None
+    assert set(check.detail["side_state"].values()) == {"missing"}
+
+
+def test_opening_hidden_by_an_object_is_occluded(source):
+    hidden = source.copy()
+    rng = np.random.default_rng(3)
+    hidden[40:200, 80:240] = rng.integers(0, 255, size=(160, 160, 3), dtype=np.uint8)
+    check = _by_id(run_checks(source, hidden, locks=LOCKS))["window"]
+    assert check.status == HIDDEN
     assert check.value is None

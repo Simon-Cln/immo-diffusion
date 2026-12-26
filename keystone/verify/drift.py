@@ -21,7 +21,10 @@ SEARCH = 8  # largest displacement looked for, in pixels
 WINDOW = 8  # half-width of the correlated window, in pixels
 CHUNK = 24.0  # length of segment aggregated into one estimate, in pixels
 MIN_CONTRAST = 2.0  # grey levels per pixel; below this an edge is not measurable
-MIN_CORRELATION = 0.5  # below this the edge is considered lost in the result
+RELIABLE = 0.8  # correlation above which a chunk is taken as the same edge
+MIN_COVERAGE = 0.5  # share of the edge that must be reliable for a measurement
+
+MEASURED, NO_EDGE, MISSING, OCCLUDED = "measured", "no-edge", "missing", "occluded"
 
 
 @dataclass(frozen=True)
@@ -33,16 +36,27 @@ class Estimate:
 
 @dataclass(frozen=True)
 class Drift:
+    """Displacement of one segment.
+
+    state is one of:
+      measured  enough of the edge was found again in the result;
+      no-edge   the source shows no contrast there, nothing to measure;
+      missing   the result is flat where the source had an edge;
+      occluded  the result has other content there (an inserted object,
+                or an edge altered beyond recognition).
+    """
+
+    state: str
     estimates: list[Estimate]
-    reason: str | None = None  # set when nothing could be measured
+    coverage: float = 0.0  # share of the edge's chunks that are reliable
 
     @property
     def measured(self) -> bool:
-        return bool(self.estimates)
+        return self.state == MEASURED
 
     @property
     def shift(self) -> float:
-        """Median signed shift over the segment."""
+        """Median signed shift over the reliable part of the segment."""
         return float(np.median([e.shift for e in self.estimates]))
 
     def shift_at(self, position: float) -> float:
@@ -117,16 +131,22 @@ def measure(source: Gray, result: Gray, segment: Segment) -> Drift:
     length = float(np.hypot(segment.p1[0] - segment.p0[0], segment.p1[1] - segment.p0[1]))
     chunks = max(1, int(length // CHUNK))
     estimates: list[Estimate] = []
-    weak = 0
+    with_edge = flat_in_result = 0
     for rows in np.array_split(np.arange(len(along)), chunks):
         a, b = grad_a[rows].mean(axis=0), grad_b[rows].mean(axis=0)
         if float(np.abs(a).max()) < MIN_CONTRAST:
-            weak += 1
             continue
+        with_edge += 1
         shift, correlation = _align(a, b)
-        if correlation >= MIN_CORRELATION:
+        if correlation >= RELIABLE:
             estimates.append(Estimate(float(along[rows].mean()), shift, correlation))
-    if estimates:
-        return Drift(estimates)
-    reason = "no visible edge in the source" if weak == chunks else "edge not found in the result"
-    return Drift([], reason)
+        elif float(np.abs(b).max()) < MIN_CONTRAST:
+            flat_in_result += 1
+    if with_edge == 0:
+        return Drift(NO_EDGE, [])
+    coverage = len(estimates) / with_edge
+    if coverage >= MIN_COVERAGE:
+        return Drift(MEASURED, estimates, coverage)
+    unreliable = with_edge - len(estimates)
+    state = MISSING if flat_in_result > unreliable / 2 else OCCLUDED
+    return Drift(state, estimates, coverage)

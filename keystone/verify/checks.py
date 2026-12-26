@@ -11,9 +11,23 @@ import numpy as np
 from keystone.compose import changed_outside
 from keystone.imaging import RGB, Gray, Mask, to_gray
 from keystone.locks import ConstraintSet, Outline, Point, Segment
-from keystone.verify.drift import Drift, measure, moved
+from keystone.verify.drift import MISSING, NO_EDGE, OCCLUDED, Drift, measure, moved
 
-PASS, FAIL, UNMEASURED = "pass", "fail", "unmeasured"
+PASS, FAIL, UNMEASURED, HIDDEN = "pass", "fail", "unmeasured", "occluded"
+
+_REASON = {
+    NO_EDGE: "no visible edge in the source",
+    MISSING: "edge present in the source is absent from the result",
+    OCCLUDED: "edge hidden by other content, or altered beyond recognition",
+}
+_STATUS = {NO_EDGE: UNMEASURED, MISSING: FAIL, OCCLUDED: HIDDEN}
+
+
+def _not_measured(drift: Drift) -> tuple[str, dict[str, Any]]:
+    return _STATUS[drift.state], {
+        "reason": _REASON[drift.state],
+        "matched_share": round(drift.coverage, 2),
+    }
 
 
 @dataclass(frozen=True)
@@ -64,15 +78,8 @@ def check_outside_mask(source: RGB, result: RGB, free: Mask) -> Check:
 def check_segment(source: Gray, result: Gray, segment: Segment, tol: Tolerances) -> Check:
     drift = measure(source, result, segment)
     if not drift.measured:
-        return Check(
-            segment.id,
-            "edge drift",
-            None,
-            "px",
-            tol.edge_drift_px,
-            UNMEASURED,
-            detail={"reason": drift.reason},
-        )
+        status, detail = _not_measured(drift)
+        return Check(segment.id, "edge drift", None, "px", tol.edge_drift_px, status, detail=detail)
     value = abs(drift.shift)
     return Check(
         segment.id,
@@ -81,7 +88,7 @@ def check_segment(source: Gray, result: Gray, segment: Segment, tol: Tolerances)
         "px",
         tol.edge_drift_px,
         _status(value, tol.edge_drift_px),
-        detail={"signed_shift": round(drift.shift, 3), "estimates": len(drift.estimates)},
+        detail={"signed_shift": round(drift.shift, 3), "matched_share": round(drift.coverage, 2)},
     )
 
 
@@ -97,22 +104,23 @@ def check_outline(source: Gray, result: Gray, outline: Outline, tol: Tolerances)
     """Edge drift of each side of an opening, and the IoU of the box they imply."""
     sides = outline.sides()
     drifts = [measure(source, result, side) for side in sides]
-    per_side = {
-        side.id.rsplit(".", 1)[1]: (round(d.shift, 3) if d.measured else None)
-        for side, d in zip(sides, drifts, strict=True)
+    names = [side.id.rsplit(".", 1)[1] for side in sides]
+    detail: dict[str, Any] = {
+        "side_shift": {
+            n: (round(d.shift, 3) if d.measured else None)
+            for n, d in zip(names, drifts, strict=True)
+        },
+        "side_state": {n: d.state for n, d in zip(names, drifts, strict=True)},
     }
+    tolerance = tol.edge_drift_px
     measured = [abs(d.shift) for d in drifts if d.measured]
+    if any(d.state == MISSING for d in drifts):
+        detail["reason"] = _REASON[MISSING]
+        return [Check(outline.id, "opening integrity", None, "px", tolerance, FAIL, detail=detail)]
     if not measured:
+        status = HIDDEN if any(d.state == OCCLUDED for d in drifts) else UNMEASURED
         return [
-            Check(
-                outline.id,
-                "opening integrity",
-                None,
-                "px",
-                tol.edge_drift_px,
-                UNMEASURED,
-                detail={"reason": "no side of the outline could be measured"},
-            )
+            Check(outline.id, "opening integrity", None, "px", tolerance, status, detail=detail)
         ]
     worst = max(measured)
     checks = [
@@ -121,9 +129,9 @@ def check_outline(source: Gray, result: Gray, outline: Outline, tol: Tolerances)
             "opening integrity",
             round(worst, 3),
             "px",
-            tol.edge_drift_px,
-            _status(worst, tol.edge_drift_px),
-            detail={"side_shift": per_side},
+            tolerance,
+            _status(worst, tolerance),
+            detail=detail,
         )
     ]
     if all(d.measured for d in drifts):

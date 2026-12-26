@@ -21,12 +21,21 @@ every result against its source.
 | Seam check along the free-region boundary | Done, provisional tolerance |
 | Run record (hashes, locks, tolerances, checks) | Done |
 | Occluded and missing edges told apart from moved ones | Done, provisional thresholds |
-| Noise-floor and recovery harness (`keystone bench`) | Done; run on one image only |
+| Automatic survey of straight edges (`keystone survey`) | Done |
+| Noise-floor and recovery harness (`keystone bench`) | Done; run on 49 photographs |
 | Survey, constrained generation, studio, public site | Not started |
 
-Tolerances are provisional until they are calibrated on a real image set. The
-only benchmark output so far is a one-image smoke run of the harness
-([report](docs/results/edge-drift-smoke/report.md)); it is not a result.
+## First measured result
+
+On 49 interior photographs (1 176 automatically surveyed edges), re-encoding,
+noise and blur move the edge-drift measurement by at most 0.14 px, and a known
+translation of 0.25 to 4 px is recovered with a median error under 0.02 px.
+Between 0.09 % and 1.5 % of measurements are off by more than 0.5 px; the
+cause is not established yet. Full tables:
+[report](docs/results/edge-drift-open-images/report.md). Context and limits:
+[journal](docs/journal.md).
+
+Tolerances are still provisional, and no generation model has been measured.
 
 ## Install
 
@@ -62,7 +71,8 @@ Segments that share a `group` are expected to meet at one vanishing point.
 ## Measure the measurement
 
 ```bash
-.venv/bin/keystone bench examples --out runs/bench
+.venv/bin/python scripts/fetch_open_images.py      # 49 photographs, CC BY 2.0 as listed
+.venv/bin/keystone bench data/interiors --out runs/bench
 ```
 
 Translates each source by known amounts, degrades it (JPEG, noise, blur) and

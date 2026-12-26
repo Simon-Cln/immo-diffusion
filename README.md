@@ -20,11 +20,13 @@ every result against its source.
 | Vanishing-point displacement from grouped segments | Done, tested on synthetic scenes |
 | Seam check along the free-region boundary | Done, provisional tolerance |
 | Run record (hashes, locks, tolerances, checks) | Done |
-| Noise-floor calibration | Not started (milestone M2) |
+| Occluded and missing edges told apart from moved ones | Done, provisional thresholds |
+| Noise-floor and recovery harness (`keystone bench`) | Done; run on one image only |
 | Survey, constrained generation, studio, public site | Not started |
 
-Tolerances are provisional until they are calibrated against a measured noise
-floor. No benchmark result has been produced yet.
+Tolerances are provisional until they are calibrated on a real image set. The
+only benchmark output so far is a one-image smoke run of the harness
+([report](docs/results/edge-drift-smoke/report.md)); it is not a result.
 
 ## Install
 
@@ -56,6 +58,15 @@ A locks file lists what must not move, in source pixels:
 ```
 
 Segments that share a `group` are expected to meet at one vanishing point.
+
+## Measure the measurement
+
+```bash
+.venv/bin/keystone bench examples --out runs/bench
+```
+
+Translates each source by known amounts, degrades it (JPEG, noise, blur) and
+reports how well the drift of every locked edge is recovered.
 
 ## Enforce the invariant
 

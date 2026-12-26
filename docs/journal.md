@@ -51,3 +51,47 @@ rather than as drift. To be designed with the noise-floor work in M2.
 
 **Not done in M1.** Depth agreement (needs a model), noise-floor calibration,
 non-rectangular outlines, automatic survey of locks.
+
+## 2026-12-26 — M2, first part: occlusion, bias, noise-floor harness
+
+**Occlusion against displacement.** Per-chunk output on the real pair showed a
+clear signature: where an inserted object covers a locked edge, the correlation
+drops below about 0.7 and the shifts scatter between -8 and +8 px; where the
+edge is visible, correlation stays above 0.8 and shifts agree within a few
+tenths of a pixel. A chunk now counts only above a correlation of 0.8, and an
+edge is measured only if at least half of its chunks count. Otherwise it is
+reported as `missing` (the result is flat there: a failure) or `occluded`
+(other content is there: not a failure, not a pass). Both thresholds are
+provisional.
+
+Effect on the real pair, same hand-placed locks: fireplace 3.96 px becomes
+0.16 px and radiator 2.56 px becomes 0.10 px, measured on their visible sides.
+The two earlier failures were occlusion artefacts.
+
+**Estimator bias found by the harness.** The first benchmark run reported up
+to 0.29 px of drift between an image and itself. Cause: the correlation window
+slides over the result profile only, so the interpolated peak is off-centre
+when the profile is not symmetric. The synthetic tests had not seen it because
+their edge is symmetric. Fix: subtract the shift obtained by aligning the
+source profile with itself. An identical pair now measures exactly 0.
+
+**Harness.** `keystone bench DIR` translates each source by 0, 0.25, 0.5, 1, 2
+and 4 px along 30 degrees, degrades it (JPEG 95/85/75/60, Gaussian noise of
+sigma 2, blur of sigma 0.6) and compares the drift measured on every locked
+edge with the injected one. Fixed seed; the report is generated.
+
+**Smoke run** (`docs/results/edge-drift-smoke/`): one image, 17 hand-placed
+edges. This checks the harness; it is not evidence for H1 or H2.
+
+- No displacement: worst drift 0.22 px (JPEG 60), 0.09 px or less for the
+  other conditions; no false alarm at a 1 px tolerance.
+- Injected 2 px: median error 0.05 px, worst 0.37 px; every edge moved beyond
+  tolerance is detected.
+- Injected 4 px: larger errors (p95 about 0.8 px in the first run); the search
+  range is 8 px and accuracy degrades towards it. Not investigated yet.
+
+**Still open for M2.** A set of photographs with clear licence terms and
+annotated locks; structural perturbations other than a global translation
+(moving one opening, removing a fixture); baselines (pixel difference, SSIM,
+LPIPS, DINO structure distance); calibration of the correlation and coverage
+thresholds; confidence intervals over images.

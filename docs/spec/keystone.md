@@ -73,7 +73,7 @@ vectorised comparison. A run that violates it fails.
 | Opening integrity | IoU and edge drift of each opening outline | ratio, px |
 | Vanishing points | angular displacement of each estimated vanishing point | degrees |
 | Depth agreement | affine-invariant agreement of monocular depth outside inserted objects | ratio |
-| Seam | colour and gradient discontinuity along the free-region boundary | ΔE, gradient ratio |
+| Seam | gradient added along the free-region boundary (colour difference to follow) | grey levels per px |
 
 Locks that lie inside the free region are checked, not enforced: this is where
 drift is expected and where the tool is informative.

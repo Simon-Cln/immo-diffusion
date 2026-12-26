@@ -138,6 +138,9 @@ def measure(source: Gray, result: Gray, segment: Segment) -> Drift:
             continue
         with_edge += 1
         shift, correlation = _align(a, b)
+        # The window slides over b only, so the interpolated peak is biased when the
+        # profile is not symmetric. Aligning a with itself measures that bias.
+        shift -= _align(a, a)[0]
         if correlation >= RELIABLE:
             estimates.append(Estimate(float(along[rows].mean()), shift, correlation))
         elif float(np.abs(b).max()) < MIN_CONTRAST:

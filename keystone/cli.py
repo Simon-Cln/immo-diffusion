@@ -1,4 +1,4 @@
-"""Command line: `keystone verify`, `keystone compose` and `keystone bench`."""
+"""Command line: `keystone verify`, `compose`, `survey` and `bench`."""
 
 from __future__ import annotations
 
@@ -9,9 +9,10 @@ from pathlib import Path
 
 from keystone import __version__, bench
 from keystone.compose import compose
-from keystone.imaging import file_sha256, load_mask, load_rgb, save_png
+from keystone.imaging import file_sha256, load_mask, load_rgb, save_png, to_gray
 from keystone.locks import ConstraintSet
 from keystone.record import describe, summarise, write_verification
+from keystone.survey import survey
 from keystone.verify.checks import FAIL, Check, Tolerances, run_checks
 
 
@@ -67,6 +68,14 @@ def _compose(args: argparse.Namespace) -> int:
     return 0
 
 
+def _survey(args: argparse.Namespace) -> int:
+    locks = survey(to_gray(load_rgb(args.image)), args.limit)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(locks.to_dict(), indent=2) + "\n", encoding="utf-8")
+    print(f"{len(locks.segments)} segment(s) written to {args.out}")
+    return 0
+
+
 def _bench(args: argparse.Namespace) -> int:
     report = bench.run(args.dataset, args.out, args.tolerance)
     print((args.out / "report.md").read_text(encoding="utf-8"))
@@ -96,6 +105,12 @@ def main(argv: list[str] | None = None) -> int:
     comp.add_argument("--mask", type=Path, required=True)
     comp.add_argument("--out", type=Path, required=True)
     comp.set_defaults(run=_compose)
+
+    sur = commands.add_parser("survey", help="propose straight edges as locks")
+    sur.add_argument("image", type=Path)
+    sur.add_argument("--out", type=Path, required=True, help="locks file to write")
+    sur.add_argument("--limit", type=int, default=24, help="largest number of segments")
+    sur.set_defaults(run=_survey)
 
     ben = commands.add_parser("bench", help="noise floor and recovery of the drift measurement")
     ben.add_argument(

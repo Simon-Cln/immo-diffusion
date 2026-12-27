@@ -27,6 +27,8 @@ def test_report_recovers_injected_translations(tmp_path):
     two = report["summary"]["recovery"]["2"]
     assert two["abs_error_px"]["median"] < 0.2
     assert two["detected_above_tolerance"] == 1.0
+    assert report["separation_auc"]["2"]["edge_drift"] == 1.0
+    assert set(report["separation_auc"]["2"]) == {"edge_drift", "psnr", "ssim"}
 
 
 def test_report_is_deterministic_and_written(tmp_path):
@@ -34,7 +36,8 @@ def test_report_is_deterministic_and_written(tmp_path):
     second = bench.run(tmp_path / "data", tmp_path / "b")
     assert first["summary"] == second["summary"]
     assert (tmp_path / "a" / "report.json").exists()
-    assert "Noise floor" in (tmp_path / "a" / "report.md").read_text()
+    text = (tmp_path / "a" / "report.md").read_text()
+    assert "Noise floor" in text and "Telling a moved image" in text
 
 
 def test_bench_command(tmp_path, capsys):

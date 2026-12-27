@@ -20,6 +20,7 @@ import numpy as np
 from PIL import Image
 
 from keystone import __version__
+from keystone.baselines import auc, psnr, ssim
 from keystone.imaging import RGB, file_sha256, load_rgb, to_gray
 from keystone.locks import ConstraintSet, Segment
 from keystone.verify.drift import measure, normal
@@ -74,18 +75,34 @@ def _edges(locks: ConstraintSet) -> list[Segment]:
     return [*locks.segments, *(side for outline in locks.outlines for side in outline.sides())]
 
 
-def run_image(name: str, source: RGB, locks: ConstraintSet) -> list[Sample]:
+@dataclass(frozen=True)
+class Pair:
+    """One perturbed copy of one image, scored by every measure."""
+
+    image: str
+    condition: str
+    magnitude: float
+    drift: float | None  # median absolute edge drift over the measured edges
+    psnr: float
+    ssim: float
+
+
+def run_image(name: str, source: RGB, locks: ConstraintSet) -> tuple[list[Sample], list[Pair]]:
     rng = np.random.default_rng(SEED)
     gray = to_gray(source)
     samples: list[Sample] = []
+    pairs: list[Pair] = []
     for magnitude in MAGNITUDES:
         dx, dy = magnitude * DIRECTION[0], magnitude * DIRECTION[1]
         moved = translate(source, dx, dy)
         for condition in CONDITIONS:
             perturbed = to_gray(degrade(moved, condition, rng))
+            shifts: list[float] = []
             for edge in _edges(locks):
                 nx, ny = normal(edge)
                 drift = measure(gray, perturbed, edge)
+                if drift.measured:
+                    shifts.append(abs(drift.shift))
                 samples.append(
                     Sample(
                         name,
@@ -97,7 +114,44 @@ def run_image(name: str, source: RGB, locks: ConstraintSet) -> list[Sample]:
                         drift.shift if drift.measured else None,
                     )
                 )
-    return samples
+            pairs.append(
+                Pair(
+                    name,
+                    condition,
+                    magnitude,
+                    float(np.median(shifts)) if shifts else None,
+                    psnr(gray, perturbed),
+                    ssim(gray, perturbed),
+                )
+            )
+    return samples, pairs
+
+
+def _auc(negatives: list[Pair], positives: list[Pair], field: str, sign: float) -> float | None:
+    neg = [sign * getattr(p, field) for p in negatives if getattr(p, field) is not None]
+    pos = [sign * getattr(p, field) for p in positives if getattr(p, field) is not None]
+    value = auc(neg, pos)
+    return None if value is None else round(value, 4)
+
+
+def separation(pairs: list[Pair]) -> dict[str, Any]:
+    """How well each measure tells a moved image from a merely degraded one.
+
+    Negatives are degraded copies with no displacement; positives are copies
+    displaced by one magnitude, under every condition. The area under the ROC
+    curve is 1 when the measure always ranks a moved image above an unmoved
+    one, and 0.5 when it cannot tell them apart.
+    """
+    negatives = [p for p in pairs if p.magnitude == 0 and p.condition != "clean"]
+    result: dict[str, Any] = {}
+    for magnitude in MAGNITUDES[1:]:
+        positives = [p for p in pairs if p.magnitude == magnitude]
+        result[f"{magnitude:g}"] = {
+            "edge_drift": _auc(negatives, positives, "drift", 1.0),
+            "psnr": _auc(negatives, positives, "psnr", -1.0),
+            "ssim": _auc(negatives, positives, "ssim", -1.0),
+        }
+    return result
 
 
 def _stats(values: list[float]) -> dict[str, float] | None:
@@ -184,6 +238,18 @@ def _markdown(report: dict[str, Any]) -> str:
         )
     lines += [
         "",
+        "## Telling a moved image from a degraded one",
+        "",
+        "Area under the ROC curve: unmoved but degraded copies against copies moved by the",
+        "given amount. 1 is perfect separation, 0.5 is chance.",
+        "",
+        "| Injected (px) | Edge drift | PSNR | SSIM |",
+        "|---:|---:|---:|---:|",
+    ]
+    for magnitude, row in report["separation_auc"].items():
+        lines.append(f"| {magnitude} | {row['edge_drift']} | {row['psnr']} | {row['ssim']} |")
+    lines += [
+        "",
         'Drift and error are absolute values in source pixels. "Measured" is the share of edges',
         'found again in the perturbed image. "Detected" is the share of edges whose injected',
         "displacement along their normal exceeds the tolerance and whose measured drift does too.",
@@ -198,13 +264,18 @@ def _markdown(report: dict[str, Any]) -> str:
 def run(dataset: Path, out_dir: Path, tolerance: float = 1.0) -> dict[str, Any]:
     """Run the benchmark over every sub-directory holding a source image and locks.json."""
     samples: list[Sample] = []
+    pairs: list[Pair] = []
     inputs: list[dict[str, str]] = []
     for folder in sorted(p for p in dataset.iterdir() if p.is_dir()):
         locks_path = folder / "locks.json"
         sources = sorted(folder.glob("source.*"))
         if not locks_path.exists() or not sources:
             continue
-        samples += run_image(folder.name, load_rgb(sources[0]), ConstraintSet.from_json(locks_path))
+        image_samples, image_pairs = run_image(
+            folder.name, load_rgb(sources[0]), ConstraintSet.from_json(locks_path)
+        )
+        samples += image_samples
+        pairs += image_pairs
         inputs.append({"name": folder.name, "source_sha256": file_sha256(sources[0])})
     if not inputs:
         raise ValueError(f"no image with a locks.json found under {dataset}")
@@ -220,6 +291,7 @@ def run(dataset: Path, out_dir: Path, tolerance: float = 1.0) -> dict[str, Any]:
         "edges": edges,
         "inputs": inputs,
         "summary": summarise(samples, tolerance),
+        "separation_auc": separation(pairs),
     }
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

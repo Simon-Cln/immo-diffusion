@@ -350,5 +350,32 @@
         "detected_above_tolerance": 0.999
       }
     }
+  },
+  "separation_auc": {
+    "0.25": {
+      "edge_drift": 1.0,
+      "psnr": 0.7793,
+      "ssim": 0.585
+    },
+    "0.5": {
+      "edge_drift": 1.0,
+      "psnr": 0.935,
+      "ssim": 0.8198
+    },
+    "1": {
+      "edge_drift": 1.0,
+      "psnr": 0.9931,
+      "ssim": 0.9782
+    },
+    "2": {
+      "edge_drift": 1.0,
+      "psnr": 0.9993,
+      "ssim": 0.9998
+    },
+    "4": {
+      "edge_drift": 1.0,
+      "psnr": 1.0,
+      "ssim": 1.0
+    }
   }
 }

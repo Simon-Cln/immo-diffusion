@@ -137,3 +137,43 @@ predict. To be examined edge by edge.
 structure. Images are at most 1024 px on the long side. Licences are as
 listed by Open Images, not re-checked. A global translation is the easiest
 structural change to detect.
+
+## 2026-12-27 — M2: baselines on the same 49 photographs (H2, first answer)
+
+**Question.** Can a measure tell an image that was moved from one that was
+only degraded? For each magnitude, the unmoved copies under JPEG, noise and
+blur are the negatives, and the copies moved by that magnitude under every
+condition are the positives. The score is the area under the ROC curve.
+
+**Result** (`docs/results/edge-drift-open-images/`, 49 images):
+
+| Injected (px) | Edge drift | PSNR | SSIM |
+|---:|---:|---:|---:|
+| 0.25 | 1.0 | 0.78 | 0.59 |
+| 0.5 | 1.0 | 0.94 | 0.82 |
+| 1 | 1.0 | 0.99 | 0.98 |
+| 2 | 1.0 | 1.0 | 1.0 |
+| 4 | 1.0 | 1.0 | 1.0 |
+
+The image-level edge-drift score is the median absolute drift over the edges
+of the image.
+
+**Reading.** Below one pixel, PSNR and SSIM confuse a small displacement with
+compression or blur; the edge-drift measure does not, on this set. From one
+pixel upwards a global translation changes every pixel, and the generic
+measures separate it as well. This is the case most favourable to them: a
+change confined to one opening leaves most pixels untouched, and is the test
+that matters. It is not done yet.
+
+**Not done.** LPIPS and a DINO structure distance need a deep-learning
+runtime; they are planned as a Kaggle job. Local perturbations (one opening
+moved, one fixture removed) are next.
+
+## 2026-12-27 — Kaggle as the GPU runner
+
+`scripts/kaggle_job.py` pushes a Python script as a private Kaggle notebook
+with a GPU, waits, and fetches the outputs. The account's weekly GPU quota is
+30 hours. The first job, the M0 spike (`jobs/spike_m0.py`), was accepted with
+a Tesla T4 and internet access, then stayed queued for more than 25 minutes
+without starting and without using any quota. Cause unknown at the time of
+writing; no result yet.

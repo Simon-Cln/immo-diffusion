@@ -35,6 +35,11 @@ cause is not established yet. Full tables:
 [report](docs/results/edge-drift-open-images/report.md). Context and limits:
 [journal](docs/journal.md).
 
+On the same set, the edge-drift measure separates a moved image from a merely
+degraded one perfectly (AUC 1.0) down to a quarter of a pixel, where PSNR and
+SSIM reach 0.78 and 0.59. From one pixel upwards, for a global translation,
+all three separate them.
+
 Tolerances are still provisional, and no generation model has been measured.
 
 ## Install
